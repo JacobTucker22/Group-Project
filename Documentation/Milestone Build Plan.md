@@ -48,9 +48,9 @@ Build the project in clear feature milestones so each phase is demoable on its o
 1. Define success as: 3-5 minute class demo runs reliably.
 
 ## Immediate Next Build Target
-1. Validate the Flyweight architecture in the Unity scene.
-1. Confirm movement, rotation, bounds, entity counts, runtime switching, and cleanup match the other patterns.
-1. Start Data Locality only after Flyweight passes these checks.
+1. Validate all four architectures in the Unity scene.
+1. Confirm movement, rotation, bounds, entity counts, runtime switching, and cleanup match across patterns.
+1. Then implement the automated benchmark and CSV export.
 
 ## Verification Checkpoints
 1. After Milestone 1: can start/stop, spawn count changes, movement and bounce visible.

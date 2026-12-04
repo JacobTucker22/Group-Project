@@ -29,7 +29,8 @@ public class NaiveSimulationManager : MonoBehaviour, ISimulationRuntimeContext
     {
         Naive,
         ObjectPool,
-        Flyweight
+        Flyweight,
+        DataLocality
     }
 
     private enum CyclePhase
@@ -237,6 +238,22 @@ public class NaiveSimulationManager : MonoBehaviour, ISimulationRuntimeContext
         }
     }
 
+    public void RecordDataLocalitySpawn()
+    {
+        if (isRunning)
+        {
+            currentWindowSpawnOps++;
+        }
+    }
+
+    public void RecordDataLocalityDespawn()
+    {
+        if (isRunning)
+        {
+            currentWindowDespawnOps++;
+        }
+    }
+
     private void Awake()
     {
         if (entityPrefab == null)
@@ -283,7 +300,6 @@ public class NaiveSimulationManager : MonoBehaviour, ISimulationRuntimeContext
             {
                 UpdateBackgroundChurnMode(Time.deltaTime);
             }
-
         }
 
         if (activeArchitecture != null)
@@ -348,6 +364,9 @@ public class NaiveSimulationManager : MonoBehaviour, ISimulationRuntimeContext
             case SimulationPattern.ObjectPool:
                 SetPattern(SimulationPattern.Flyweight);
                 break;
+            case SimulationPattern.Flyweight:
+                SetPattern(SimulationPattern.DataLocality);
+                break;
             default:
                 SetPattern(SimulationPattern.Naive);
                 break;
@@ -367,6 +386,11 @@ public class NaiveSimulationManager : MonoBehaviour, ISimulationRuntimeContext
     public void SetPatternFlyweight()
     {
         SetPattern(SimulationPattern.Flyweight);
+    }
+
+    public void SetPatternDataLocality()
+    {
+        SetPattern(SimulationPattern.DataLocality);
     }
 
     public void ApplySelectedPreset()
@@ -468,6 +492,18 @@ public class NaiveSimulationManager : MonoBehaviour, ISimulationRuntimeContext
     {
         switch (pattern)
         {
+            case SimulationPattern.DataLocality:
+                return new DataLocalitySimulationArchitecture(
+                    this,
+                    entityPrefab,
+                    entityParent,
+                    minSpeed,
+                    maxSpeed,
+                    minRotationSpeed,
+                    maxRotationSpeed,
+                    RecordDataLocalitySpawn,
+                    RecordDataLocalityDespawn);
+
             case SimulationPattern.Flyweight:
                 return new FlyweightSimulationArchitecture(
                     this,
@@ -1072,6 +1108,11 @@ public class NaiveSimulationManager : MonoBehaviour, ISimulationRuntimeContext
             SetPatternFlyweight();
         }
 
+        if (keyboard.digit4Key.wasPressedThisFrame)
+        {
+            SetPatternDataLocality();
+        }
+
         if (keyboard.cKey.wasPressedThisFrame)
         {
             ToggleCycleMode();
@@ -1110,6 +1151,11 @@ public class NaiveSimulationManager : MonoBehaviour, ISimulationRuntimeContext
         if (Input.GetKeyDown(KeyCode.Alpha3))
         {
             SetPatternFlyweight();
+        }
+
+        if (Input.GetKeyDown(KeyCode.Alpha4))
+        {
+            SetPatternDataLocality();
         }
 
         if (Input.GetKeyDown(KeyCode.C))
@@ -1158,7 +1204,7 @@ public class NaiveSimulationManager : MonoBehaviour, ISimulationRuntimeContext
                 $"Prev [{previousRunSummary.PatternName}]  P95 SetCount Δ:{FormatDelta(p95SetCountMs, previousRunSummary.P95SetCountMs)} ms  Avg G0 Δ:{FormatDelta(AverageGc0IntervalSeconds(), previousRunSummary.AvgGc0IntervalSeconds)} s  Spike Δ:{FormatDelta(spikeFrameTimeMs, previousRunSummary.SpikeFrameTimeMs)} ms");
         }
 
-        GUI.Label(new Rect(20f, 436f, 530f, 22f), "Pattern Keys: 1=Naive, 2=ObjectPool, 3=Flyweight, C=Cycle, B=Churn");
+        GUI.Label(new Rect(20f, 436f, 530f, 22f), "Keys: 1=Naive, 2=ObjectPool, 3=Flyweight, 4=DataLocality, C=Cycle, B=Churn");
 
         if (GUI.Button(new Rect(20f, 464f, 72f, 22f), isRunning ? "Stop" : "Start"))
         {

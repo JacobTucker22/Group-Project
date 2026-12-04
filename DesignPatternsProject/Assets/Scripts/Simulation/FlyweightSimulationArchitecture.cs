@@ -2,12 +2,9 @@ using System;
 using System.Collections.Generic;
 using Unity.Profiling;
 using UnityEngine;
-using UnityEngine.Rendering;
 
 public sealed class FlyweightSimulationArchitecture : ISimulationArchitecture
 {
-    private const int MaxInstancesPerDraw = 1023;
-
     private struct EntityState
     {
         public Vector3 Position;
@@ -27,14 +24,9 @@ public sealed class FlyweightSimulationArchitecture : ISimulationArchitecture
     private readonly Action onSpawn;
     private readonly Action onDespawn;
     private readonly List<EntityState> entities = new List<EntityState>();
-    private readonly Matrix4x4[] instanceMatrices = new Matrix4x4[MaxInstancesPerDraw];
-    private readonly Mesh mesh;
-    private readonly Material[] sourceMaterials;
+    private readonly Matrix4x4[] instanceMatrices = new Matrix4x4[InstancedEntityRenderer.MaxInstancesPerDraw];
+    private readonly InstancedEntityRenderer renderer;
     private readonly Vector3 entityScale;
-    private readonly ShadowCastingMode shadowCastingMode;
-    private readonly bool receiveShadows;
-    private readonly int layer;
-    private Material[] instanceMaterials;
 
     public string Name => "Flyweight";
     public bool IsInitialized { get; private set; }
@@ -64,39 +56,8 @@ public sealed class FlyweightSimulationArchitecture : ISimulationArchitecture
         this.onSpawn = onSpawn;
         this.onDespawn = onDespawn;
 
-        MeshFilter meshFilter = entityPrefab.GetComponent<MeshFilter>();
-        MeshRenderer meshRenderer = entityPrefab.GetComponent<MeshRenderer>();
-        if (meshFilter == null || meshFilter.sharedMesh == null)
-        {
-            throw new InvalidOperationException("Flyweight requires the entity prefab to have a MeshFilter with a mesh.");
-        }
-
-        if (meshRenderer == null || !meshRenderer.enabled)
-        {
-            throw new InvalidOperationException("Flyweight requires the entity prefab to have an enabled MeshRenderer.");
-        }
-
-        mesh = meshFilter.sharedMesh;
-        sourceMaterials = meshRenderer.sharedMaterials;
-        if (sourceMaterials.Length == 0 || sourceMaterials.Length < mesh.subMeshCount)
-        {
-            throw new InvalidOperationException("Flyweight requires a shared material for every mesh submesh.");
-        }
-
-        for (int i = 0; i < mesh.subMeshCount; i++)
-        {
-            if (sourceMaterials[i] == null)
-            {
-                throw new InvalidOperationException("Flyweight cannot render a mesh submesh with a missing material.");
-            }
-        }
-
-        entityScale = entityParent == null
-            ? entityPrefab.transform.localScale
-            : Vector3.Scale(entityPrefab.transform.localScale, entityParent.lossyScale);
-        shadowCastingMode = meshRenderer.shadowCastingMode;
-        receiveShadows = meshRenderer.receiveShadows;
-        layer = entityPrefab.layer;
+        renderer = new InstancedEntityRenderer(entityPrefab, entityParent);
+        entityScale = renderer.EntityScale;
     }
 
     public void Initialize()
@@ -106,15 +67,7 @@ public sealed class FlyweightSimulationArchitecture : ISimulationArchitecture
             return;
         }
 
-        instanceMaterials = new Material[mesh.subMeshCount];
-        for (int i = 0; i < instanceMaterials.Length; i++)
-        {
-            instanceMaterials[i] = new Material(sourceMaterials[i])
-            {
-                enableInstancing = true
-            };
-        }
-
+        renderer.Initialize();
         IsInitialized = true;
     }
 
@@ -138,10 +91,10 @@ public sealed class FlyweightSimulationArchitecture : ISimulationArchitecture
                 state.Rotation = state.Rotation * Quaternion.AngleAxis(state.RotationSpeed * dt, state.RotationAxis);
                 ApplyBoundsBounce(ref state, center, extents);
                 entities[i] = state;
-                int matrixIndex = i % MaxInstancesPerDraw;
+                int matrixIndex = i % InstancedEntityRenderer.MaxInstancesPerDraw;
                 instanceMatrices[matrixIndex] = Matrix4x4.TRS(state.Position, state.Rotation, entityScale);
 
-                if (matrixIndex == MaxInstancesPerDraw - 1 || i == entities.Count - 1)
+                if (matrixIndex == InstancedEntityRenderer.MaxInstancesPerDraw - 1 || i == entities.Count - 1)
                 {
                     DrawInstances(matrixIndex + 1);
                 }
@@ -177,19 +130,7 @@ public sealed class FlyweightSimulationArchitecture : ISimulationArchitecture
     public void Cleanup()
     {
         entities.Clear();
-        if (instanceMaterials != null)
-        {
-            for (int i = 0; i < instanceMaterials.Length; i++)
-            {
-                if (instanceMaterials[i] != null)
-                {
-                    UnityEngine.Object.Destroy(instanceMaterials[i]);
-                }
-            }
-
-            instanceMaterials = null;
-        }
-
+        renderer.Cleanup();
         IsInitialized = false;
     }
 
@@ -251,18 +192,6 @@ public sealed class FlyweightSimulationArchitecture : ISimulationArchitecture
 
     private void DrawInstances(int count)
     {
-        for (int subMeshIndex = 0; subMeshIndex < mesh.subMeshCount; subMeshIndex++)
-        {
-            Graphics.DrawMeshInstanced(
-                mesh,
-                subMeshIndex,
-                instanceMaterials[subMeshIndex],
-                instanceMatrices,
-                count,
-                null,
-                shadowCastingMode,
-                receiveShadows,
-                layer);
-        }
+        renderer.Draw(instanceMatrices, count);
     }
 }
