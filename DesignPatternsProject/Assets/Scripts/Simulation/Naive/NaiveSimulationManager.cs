@@ -28,7 +28,8 @@ public class NaiveSimulationManager : MonoBehaviour, ISimulationRuntimeContext
     private enum SimulationPattern
     {
         Naive,
-        ObjectPool
+        ObjectPool,
+        Flyweight
     }
 
     private enum CyclePhase
@@ -220,6 +221,22 @@ public class NaiveSimulationManager : MonoBehaviour, ISimulationRuntimeContext
         currentWindowDespawnOps++;
     }
 
+    public void RecordFlyweightSpawn()
+    {
+        if (isRunning)
+        {
+            currentWindowSpawnOps++;
+        }
+    }
+
+    public void RecordFlyweightDespawn()
+    {
+        if (isRunning)
+        {
+            currentWindowDespawnOps++;
+        }
+    }
+
     private void Awake()
     {
         if (entityPrefab == null)
@@ -267,7 +284,11 @@ public class NaiveSimulationManager : MonoBehaviour, ISimulationRuntimeContext
                 UpdateBackgroundChurnMode(Time.deltaTime);
             }
 
-            activeArchitecture.UpdateSimulation(Time.deltaTime);
+        }
+
+        if (activeArchitecture != null)
+        {
+            activeArchitecture.UpdateSimulation(isRunning ? Time.deltaTime : 0f);
         }
     }
 
@@ -319,7 +340,18 @@ public class NaiveSimulationManager : MonoBehaviour, ISimulationRuntimeContext
 
     public void NextPattern()
     {
-        SetPattern(activePattern == SimulationPattern.Naive ? SimulationPattern.ObjectPool : SimulationPattern.Naive);
+        switch (activePattern)
+        {
+            case SimulationPattern.Naive:
+                SetPattern(SimulationPattern.ObjectPool);
+                break;
+            case SimulationPattern.ObjectPool:
+                SetPattern(SimulationPattern.Flyweight);
+                break;
+            default:
+                SetPattern(SimulationPattern.Naive);
+                break;
+        }
     }
 
     public void SetPatternNaive()
@@ -330,6 +362,11 @@ public class NaiveSimulationManager : MonoBehaviour, ISimulationRuntimeContext
     public void SetPatternObjectPool()
     {
         SetPattern(SimulationPattern.ObjectPool);
+    }
+
+    public void SetPatternFlyweight()
+    {
+        SetPattern(SimulationPattern.Flyweight);
     }
 
     public void ApplySelectedPreset()
@@ -431,6 +468,18 @@ public class NaiveSimulationManager : MonoBehaviour, ISimulationRuntimeContext
     {
         switch (pattern)
         {
+            case SimulationPattern.Flyweight:
+                return new FlyweightSimulationArchitecture(
+                    this,
+                    entityPrefab,
+                    entityParent,
+                    minSpeed,
+                    maxSpeed,
+                    minRotationSpeed,
+                    maxRotationSpeed,
+                    RecordFlyweightSpawn,
+                    RecordFlyweightDespawn);
+
             case SimulationPattern.ObjectPool:
                 return new ObjectPoolSimulationArchitecture(
                     this,
@@ -1018,6 +1067,11 @@ public class NaiveSimulationManager : MonoBehaviour, ISimulationRuntimeContext
             SetPatternObjectPool();
         }
 
+        if (keyboard.digit3Key.wasPressedThisFrame)
+        {
+            SetPatternFlyweight();
+        }
+
         if (keyboard.cKey.wasPressedThisFrame)
         {
             ToggleCycleMode();
@@ -1053,6 +1107,11 @@ public class NaiveSimulationManager : MonoBehaviour, ISimulationRuntimeContext
             SetPatternObjectPool();
         }
 
+        if (Input.GetKeyDown(KeyCode.Alpha3))
+        {
+            SetPatternFlyweight();
+        }
+
         if (Input.GetKeyDown(KeyCode.C))
         {
             ToggleCycleMode();
@@ -1072,7 +1131,7 @@ public class NaiveSimulationManager : MonoBehaviour, ISimulationRuntimeContext
             return;
         }
 
-        GUI.Box(new Rect(10f, 10f, 560f, 560f), "Naive Vertical Slice");
+        GUI.Box(new Rect(10f, 10f, 560f, 560f), "Simulation Pattern Comparison");
         GUI.Label(new Rect(20f, 40f, 340f, 22f), $"Pattern: {activePatternLabel}");
         GUI.Label(new Rect(20f, 62f, 530f, 22f), $"Running: {isRunning}");
         int activeCount = activeArchitecture == null ? 0 : activeArchitecture.ActiveEntityCount;
@@ -1099,7 +1158,7 @@ public class NaiveSimulationManager : MonoBehaviour, ISimulationRuntimeContext
                 $"Prev [{previousRunSummary.PatternName}]  P95 SetCount Δ:{FormatDelta(p95SetCountMs, previousRunSummary.P95SetCountMs)} ms  Avg G0 Δ:{FormatDelta(AverageGc0IntervalSeconds(), previousRunSummary.AvgGc0IntervalSeconds)} s  Spike Δ:{FormatDelta(spikeFrameTimeMs, previousRunSummary.SpikeFrameTimeMs)} ms");
         }
 
-        GUI.Label(new Rect(20f, 436f, 530f, 22f), "Pattern Keys: 1=Naive, 2=ObjectPool, C=Cycle, B=Churn");
+        GUI.Label(new Rect(20f, 436f, 530f, 22f), "Pattern Keys: 1=Naive, 2=ObjectPool, 3=Flyweight, C=Cycle, B=Churn");
 
         if (GUI.Button(new Rect(20f, 464f, 72f, 22f), isRunning ? "Stop" : "Start"))
         {
