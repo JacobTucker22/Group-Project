@@ -88,7 +88,10 @@ public sealed class FlyweightSimulationArchitecture : ISimulationArchitecture
             {
                 EntityState state = entities[i];
                 state.Position += state.Velocity * dt;
-                state.Rotation = state.Rotation * Quaternion.AngleAxis(state.RotationSpeed * dt, state.RotationAxis);
+                state.Rotation = Quaternion.Normalize(
+                state.Rotation * Quaternion.AngleAxis(
+                state.RotationSpeed * dt,
+                state.RotationAxis));
                 ApplyBoundsBounce(ref state, center, extents);
                 entities[i] = state;
                 int matrixIndex = i % InstancedEntityRenderer.MaxInstancesPerDraw;

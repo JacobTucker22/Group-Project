@@ -82,8 +82,9 @@ public sealed class DataLocalitySimulationArchitecture : ISimulationArchitecture
                 ApplyBoundsBounce(ref position, ref velocity, center, extents);
                 positions[i] = position;
                 velocities[i] = velocity;
-                rotations[i] = rotations[i] *
-                    Quaternion.AngleAxis(rotationSpeeds[i] * dt, rotationAxes[i]);
+                rotations[i] = Quaternion.Normalize(
+                rotations[i] *
+                Quaternion.AngleAxis(rotationSpeeds[i] * dt, rotationAxes[i]));
 
                 int matrixIndex = i % InstancedEntityRenderer.MaxInstancesPerDraw;
                 instanceMatrices[matrixIndex] = Matrix4x4.TRS(position, rotations[i], entityScale);
